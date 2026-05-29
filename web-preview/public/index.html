@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>GrainVision AI</title>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root { --green: #2E7D32; --dark: #1B5E20; --bg: #F8F6F0; --card: #fff; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: Poppins, sans-serif; background: var(--bg); color: #1A2E1A; min-height: 100vh; }
+    header { background: linear-gradient(135deg, var(--dark), var(--green)); color: #fff; padding: 2rem; text-align: center; }
+    header h1 { font-size: 1.8rem; }
+    .wrap { max-width: 900px; margin: 0 auto; padding: 1.5rem; }
+    .status { padding: 0.75rem 1rem; border-radius: 12px; margin-bottom: 1rem; font-size: 0.9rem; }
+    .status.ok { background: #E8F5E9; color: var(--dark); }
+    .status.err { background: #FFEBEE; color: #C62828; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 1rem; margin: 1rem 0; }
+    .card { background: var(--card); border-radius: 16px; padding: 1rem; box-shadow: 0 2px 12px rgba(0,0,0,.06); }
+    .card h3 { font-size: 0.85rem; color: #5A6B5A; margin-bottom: 0.25rem; }
+    .card .val { font-size: 1.4rem; font-weight: 700; color: var(--green); }
+    .scan-box { background: var(--card); border-radius: 16px; padding: 1.5rem; margin-top: 1rem; }
+    input[type=file] { margin: 1rem 0; }
+    button { background: var(--green); color: #fff; border: none; padding: 0.75rem 1.5rem; border-radius: 12px; font-weight: 600; cursor: pointer; font-family: inherit; }
+    button:disabled { opacity: 0.6; cursor: wait; }
+    #result { margin-top: 1rem; white-space: pre-wrap; font-size: 0.9rem; line-height: 1.6; }
+    .preview { max-width: 100%; max-height: 200px; border-radius: 12px; margin: 0.5rem 0; }
+    nav { display: flex; gap: 0.5rem; flex-wrap: wrap; justify-content: center; margin-top: 1rem; }
+    nav a { color: #fff; opacity: 0.9; font-size: 0.85rem; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>🌾 GrainVision AI</h1>
+    <p>Smart Grain Analysis — Web Preview</p>
+    <nav>
+      <a href="#scan">Scanner</a> · <a href="#prices">Market</a> · <a href="#chat">Chat</a>
+    </nav>
+  </header>
+  <div class="wrap">
+    <div id="apiStatus" class="status">Checking API…</div>
+
+    <section id="prices">
+      <h2 style="margin:1rem 0 0.5rem">Market Prices (₹/kg)</h2>
+      <div class="grid" id="priceGrid"></div>
+    </section>
+
+    <section id="scan" class="scan-box">
+      <h2>Grain Scanner</h2>
+      <p style="color:#5A6B5A;font-size:0.9rem;margin:0.5rem 0">Upload a grain image for AI analysis</p>
+      <input type="file" id="image" accept="image/*" />
+      <img id="preview" class="preview" hidden alt="preview" />
+      <br />
+      <button id="scanBtn" disabled>Analyze Grain</button>
+      <pre id="result"></pre>
+    </section>
+
+    <section id="chat" class="scan-box">
+      <h2>AI Assistant</h2>
+      <input type="text" id="chatInput" placeholder="Ask about storage, rice, diseases…" style="width:100%;padding:0.75rem;border:1px solid #ddd;border-radius:12px;margin:0.5rem 0;font-family:inherit" />
+      <button id="chatBtn">Send</button>
+      <pre id="chatOut" style="margin-top:1rem"></pre>
+    </section>
+  </div>
+  <script>
+    const API = 'http://localhost:3000/api';
+    const statusEl = document.getElementById('apiStatus');
+    const priceGrid = document.getElementById('priceGrid');
+    const imageInput = document.getElementById('image');
+    const preview = document.getElementById('preview');
+    const scanBtn = document.getElementById('scanBtn');
+    const result = document.getElementById('result');
+
+    async function checkApi() {
+      try {
+        const r = await fetch(API + '/health');
+        const j = await r.json();
+        statusEl.className = 'status ok';
+        statusEl.textContent = '✓ API connected — ' + j.service + ' v' + j.version;
+        loadPrices();
+      } catch {
+        statusEl.className = 'status err';
+        statusEl.textContent = '✗ Backend offline. Run: cd backend && npm start';
+      }
+    }
+
+    async function loadPrices() {
+      const r = await fetch(API + '/market-prices');
+      const prices = await r.json();
+      priceGrid.innerHTML = Object.entries(prices).map(([k,v]) =>
+        `<div class="card"><h3>${k}</h3><div class="val">₹${v}</div></div>`
+      ).join('');
+    }
+
+    imageInput.onchange = () => {
+      const f = imageInput.files[0];
+      if (!f) return;
+      preview.src = URL.createObjectURL(f);
+      preview.hidden = false;
+      scanBtn.disabled = false;
+    };
+
+    scanBtn.onclick = async () => {
+      const f = imageInput.files[0];
+      if (!f) return;
+      scanBtn.disabled = true;
+      result.textContent = 'Analyzing…';
+      const fd = new FormData();
+      fd.append('image', f);
+      try {
+        const r = await fetch(API + '/analyze', { method: 'POST', body: fd });
+        const j = await r.json();
+        result.textContent = [
+          `Grain: ${j.grainName} (${j.scientificName})`,
+          `Category: ${j.category}`,
+          `Confidence: ${j.confidence}%`,
+          `Quality: ${j.qualityGrade} (score ${j.qualityScore})`,
+          `Disease: ${j.diseaseDetected ? j.diseaseName : 'None'}`,
+          `Damaged: ${j.damagedPercent}% | Grains: ${j.grainCount}`,
+          `Moisture est.: ${j.moisturePrediction}%`,
+          `\nRecommendations:\n• ${(j.recommendations||[]).join('\n• ')}`
+        ].join('\n');
+      } catch (e) {
+        result.textContent = 'Error: ' + e.message;
+      }
+      scanBtn.disabled = false;
+    };
+
+    document.getElementById('chatBtn').onclick = async () => {
+      const msg = document.getElementById('chatInput').value.trim();
+      if (!msg) return;
+      const r = await fetch(API + '/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: msg, language: 'en' })
+      });
+      const j = await r.json();
+      document.getElementById('chatOut').textContent = j.reply;
+    };
+
+    checkApi();
+  </script>
+</body>
+</html>

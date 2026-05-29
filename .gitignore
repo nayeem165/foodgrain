@@ -1,0 +1,38 @@
+# Flutter
+mobile/.dart_tool/
+mobile/.flutter-plugins
+mobile/.flutter-plugins-dependencies
+mobile/build/
+mobile/.packages
+mobile/pubspec.lock
+
+# Node
+backend/node_modules/
+backend/uploads/
+backend/.env
+
+# Python
+ml/venv/
+ml/__pycache__/
+ml/models/
+ml/export/*.tflite
+ml/export/*.pt
+*.pyc
+
+# Firebase
+**/serviceAccountKey.json
+**/google-services.json
+**/GoogleService-Info.plist
+
+# IDE
+.idea/
+.vscode/
+*.iml
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Local tooling (large — do not commit)
+tools/flutter/
+web-preview/node_modules/

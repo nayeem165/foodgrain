@@ -1,0 +1,16 @@
+# YOLOv8 dataset configuration
+path: ../grains_yolo
+train: images/train
+val: images/val
+
+names:
+  0: rice
+  1: wheat
+  2: maize
+  3: barley
+  4: millet
+  5: oats
+  6: lentil
+  7: bean
+  8: corn
+  9: pulse
